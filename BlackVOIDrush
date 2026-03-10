@@ -1,0 +1,541 @@
+-- ============================================= 
+-- ROBLOX CLIENT-GUI SCRIPT WITH TOGGLE BUTTON 
+-- Author: Generated for Executor Compatibility 
+-- Features: Black Theme, Glow Grey, Fade Animations, 
+--           Key System, Script Editor, Masonry/Aurora Effects, 
+--           Drag/Mobile Support, Toggle Button 
+-- Compatible with Executors: Synapse X, Krnl, Fluxus, dll. 
+-- ============================================= 
+ 
+local Players = game:GetService("Players") 
+local RunService = game:GetService("RunService") 
+local ContextActionService = game:GetService("ContextActionService") 
+ 
+local player = Players.LocalPlayer 
+local screenGui = nil 
+local guiFrame = nil 
+local toggleButton = nil 
+local keyInput = nil 
+local executeButton = nil 
+local clearButton = nil 
+local saveLoadButton = nil 
+local pasteButton = nil 
+local scriptEditor = nil 
+local introLabel = nil 
+ 
+-- State Variables 
+local isOpen = false 
+local dragging = false 
+local dragOffset = Vector2.new(0, 0) 
+ 
+-- Utility Functions 
+local function createUIElement(elementType, properties) 
+    local element = Instance.new(elementType) 
+    for k, v in pairs(properties) do 
+        element = v 
+    end 
+    return element 
+end 
+ 
+local function setupBlurEffect() 
+    local blur = createUIElement("BlurEffect", { 
+        BlurRadius = 10, 
+        Enabled = true 
+    }) 
+     
+    local frame = createUIElement("ScreenGui", { 
+        Parent = player:WaitForChild("PlayerGui"), 
+        Name = "IntroBlur", 
+        IgnoreGuiInset = true 
+    }) 
+     
+    local blurFrame = createUIElement("Frame", { 
+        Size = UDim2.fromScale(1, 1), 
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0), 
+        BackgroundTransparency = 0.5, 
+        Parent = frame 
+    }) 
+     
+    blurFrame:AddChild(blur) 
+     
+    return blurFrame 
+end 
+ 
+-- Animations 
+local function createGlowAnimation(target) 
+    local glow = createUIElement("UIGradient", { 
+        Rotation = 90, 
+        Colors = {ColorSequence.new(Color3.fromRGB(100, 100, 100)), ColorSequence.new(Color3.fromRGB(200, 200, 200))} 
+    }) 
+     
+    target:AddChild(glow) 
+     
+    local tweenInfo = TweenInfo.new(2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0) 
+    local tween = game:GetService("TweenService"):Create(target, tweenInfo, {BackgroundColor3 = Color3.fromRGB(20, 20, 20)}) 
+    tween:Play() 
+     
+    return tween 
+end 
+ 
+local function animateFade(target, opacity, duration) 
+    local tweenInfo = TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.Out) 
+    local tween = game:GetService("TweenService"):Create(target, tweenInfo, {BackgroundTransparency = 1 - opacity}) 
+    tween:Play() 
+    return tween 
+end 
+ 
+-- Key System 
+local function createKeySystem() 
+    local keyContainer = createUIElement("Frame", { 
+        Size = UDim2.fromOffset(200, 40), 
+        Position = UDim2.fromOffset(10, 10), 
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0), 
+        BackgroundTransparency = 0.8, 
+        BorderSizePixel = 2, 
+        BorderColor3 = Color3.fromRGB(255, 255, 255), 
+        Parent = guiFrame 
+    }) 
+     
+    keyInput = createUIElement("TextBox", { 
+        PlaceholderText = "Masukkan Kunci...", 
+        Size = UDim2.fromOffset(150, 30), 
+        Position = UDim2.fromOffset(10, 10), 
+        BackgroundColor3 = Color3.fromRGB(30, 30, 30), 
+        TextColor3 = Color3.fromRGB(255, 255, 255), 
+        Font = Enum.Font.GothamMedium, 
+        TextSize = 14, 
+        ClearTextOnFocus = false, 
+        Parent = keyContainer 
+    }) 
+     
+    local getKeyButton = createUIElement("TextButton", { 
+        Size = UDim2.fromOffset(60, 30), 
+        Position = UDim2.fromOffset(170, 10), 
+        BackgroundColor3 = Color3.fromRGB(0, 120, 215), 
+        TextColor3 = Color3.fromRGB(255, 255, 255), 
+        Text = "Get Key", 
+        Font = Enum.Font.GothamMedium, 
+        TextSize = 12, 
+        Parent = keyContainer 
+    }) 
+     
+    local keySubmitButton = createUIElement("TextButton", { 
+        Size = UDim2.fromOffset(60, 30), 
+        Position = UDim2.fromOffset(170, 50), 
+        BackgroundColor3 = Color3.fromRGB(0, 120, 215), 
+        TextColor3 = Color3.fromRGB(255, 255, 255), 
+        Text = "Submit", 
+        Font = Enum.Font.GothamMedium, 
+        TextSize = 12, 
+        Parent = keyContainer 
+    }) 
+     
+    keySubmitButton.MouseButton1Click:Connect(function() 
+        local enteredKey = keyInput.Text 
+        if enteredKey == "correctkey" then 
+            keyInput.BackgroundColor3 = Color3.fromRGB(0, 200, 0) 
+            keyInput.TextColor3 = Color3.fromRGB(255, 255, 255) 
+            local success = createUIElement("TextLabel", { 
+                Size = UDim2.fromOffset(100, 20), 
+                Position = UDim2.fromOffset(10, 70), 
+                BackgroundColor3 = Color3.fromRGB(0, 0, 0), 
+                BackgroundTransparency = 0.5, 
+                Text = "Valid!", 
+                TextColor3 = Color3.fromRGB(0, 255, 0), 
+                Font = Enum.Font.GothamMedium, 
+                TextSize = 12, 
+                Parent = keyContainer 
+            }) 
+            task.spawn(function() wait(2) success:Destroy() end) 
+        else 
+            keyInput.BackgroundColor3 = Color3.fromRGB(200, 0, 0) 
+            keyInput.TextColor3 = Color3.fromRGB(255, 255, 255) 
+            local error = createUIElement("TextLabel", { 
+                Size = UDim2.fromOffset(100, 20), 
+                Position = UDim2.fromOffset(10, 70), 
+                BackgroundColor3 = Color3.fromRGB(0, 0, 0), 
+                BackgroundTransparency = 0.5, 
+                Text = "Invalid!", 
+                TextColor3 = Color3.fromRGB(255, 0, 0), 
+                Font = Enum.Font.GothamMedium, 
+                TextSize = 12, 
+                Parent = keyContainer 
+            }) 
+            task.spawn(function() wait(2) error:Destroy() end) 
+        end 
+    end) 
+     
+    getKeyButton.MouseButton1Click:Connect(function() 
+        keyInput.Text = "generated-key-" .. tostring(math.random(1000, 9999)) 
+        keyInput.BackgroundColor3 = Color3.fromRGB(0, 120, 215) 
+        local notify = createUIElement("TextLabel", { 
+            Size = UDim2.fromOffset(150, 20), 
+            Position = UDim2.fromOffset(10, 100), 
+            BackgroundColor3 = Color3.fromRGB(0, 0, 0), 
+            BackgroundTransparency = 0.7, 
+            Text = "New Key!", 
+            TextColor3 = Color3.fromRGB(255, 255, 255), 
+            Font = Enum.Font.GothamMedium, 
+            TextSize = 12, 
+            Parent = keyContainer 
+        }) 
+        task.spawn(function() wait(1.5) notify:Destroy() end) 
+    end) 
+     
+    return keyContainer 
+end 
+ 
+-- Script Editor 
+local function createScriptEditor() 
+    local editorContainer = createUIElement("Frame", { 
+        Size = UDim2.fromOffset(400, 200), 
+        Position = UDim2.fromOffset(10, 60), 
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0), 
+        BackgroundTransparency = 0.9, 
+        BorderSizePixel = 2, 
+        BorderColor3 = Color3.fromRGB(255, 255, 255), 
+        Parent = guiFrame 
+    }) 
+     
+    scriptEditor = createUIElement("ScrollingFrame", { 
+        Size = UDim2.fromScale(1, 1), 
+        BackgroundColor3 = Color3.fromRGB(30, 30, 30), 
+        ScrollBarThickness = 8, 
+        Parent = editorContainer 
+    }) 
+     
+    local textBox = createUIElement("TextBox", { 
+        Size = UDim2.fromScale(1, 1), 
+        BackgroundColor3 = Color3.fromRGB(20, 20, 20), 
+        TextColor3 = Color3.fromRGB(255, 255, 255), 
+        Font = Enum.Font.Code, 
+        TextSize = 12, 
+        MultiLine = true, 
+        PlaceholderText = "-- Type Roblox script here...\n\n-- Example:\nprint('Hello')\nfor i=1,5 do print(i) end", 
+        Parent = scriptEditor 
+    }) 
+     
+    return editorContainer 
+end 
+ 
+-- Buttons Section 
+local function createButtonsSection() 
+    local buttonsContainer = createUIElement("Frame", { 
+        Size = UDim2.fromOffset(200, 100), 
+        Position = UDim2.fromOffset(10, 270), 
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0), 
+        BackgroundTransparency = 0.8, 
+        BorderSizePixel = 2, 
+        BorderColor3 = Color3.fromRGB(255, 255, 255), 
+        Parent = guiFrame 
+    }) 
+     
+    executeButton = createUIElement("TextButton", { 
+        Size = UDim2.fromOffset(80, 30), 
+        Position = UDim2.fromOffset(10, 10), 
+        BackgroundColor3 = Color3.fromRGB(0, 120, 215), 
+        TextColor3 = Color3.fromRGB(255, 255, 255), 
+        Text = "Execute", 
+        Font = Enum.Font.GothamMedium, 
+        TextSize = 12, 
+        Parent = buttonsContainer 
+    }) 
+     
+    clearButton = createUIElement("TextButton", { 
+        Size = UDim2.fromOffset(80, 30), 
+        Position = UDim2.fromOffset(100, 10), 
+        BackgroundColor3 = Color3.fromRGB(200, 0, 0), 
+        TextColor3 = Color3.fromRGB(255, 255, 255), 
+        Text = "Clear", 
+        Font = Enum.Font.GothamMedium, 
+        TextSize = 12, 
+        Parent = buttonsContainer 
+    }) 
+     
+    saveLoadButton = createUIElement("TextButton", { 
+        Size = UDim2.fromOffset(80, 30), 
+        Position = UDim2.fromOffset(10, 50), 
+        BackgroundColor3 = Color3.fromRGB(0, 200, 0), 
+        TextColor3 = Color3.fromRGB(255, 255, 255), 
+        Text = "Save/Load", 
+        Font = Enum.Font.GothamMedium, 
+        TextSize = 12, 
+        Parent = buttonsContainer 
+    }) 
+     
+    pasteButton = createUIElement("TextButton", { 
+        Size = UDim2.fromOffset(80, 30), 
+        Position = UDim2.fromOffset(100, 50), 
+        BackgroundColor3 = Color3.fromRGB(255, 165, 0), 
+        TextColor3 = Color3.fromRGB(255, 255, 255), 
+        Text = "Paste", 
+        Font = Enum.Font.GothamMedium, 
+        TextSize = 12, 
+        Parent = buttonsContainer 
+    }) 
+     
+    return buttonsContainer 
+end 
+ 
+-- Effects 
+local function applyMasonryEffect(button) 
+    button.Size = UDim2.fromOffset(80, 30) 
+    button.BackgroundTransparency = 0 
+    local gradient = createUIElement("UIGradient", { 
+        Rotation = 45, 
+        Colors = {ColorSequence.new(Color3.fromRGB(255, 255, 255)), ColorSequence.new(Color3.fromRGB(200, 200, 200))} 
+    }) 
+    button:AddChild(gradient) 
+    button.MouseEnter:Connect(function() button.BackgroundTransparency = 0.3 end) 
+    button.MouseLeave:Connect(function() button.BackgroundTransparency = 0 end) 
+    return button 
+end 
+ 
+local function applyAuroraEffect(container) 
+    container.BackgroundTransparency = 0.5 
+    local gradient = createUIElement("UIGradient", { 
+        Rotation = 0, 
+        Colors = {ColorSequence.new(Color3.fromRGB(0, 255, 255)), ColorSequence.new(Color3.fromRGB(0, 128, 255)), ColorSequence.new(Color3.fromRGB(0, 0, 255))} 
+    }) 
+    container:AddChild(gradient) 
+    return container 
+end 
+ 
+local function createAnimatedText(content, pos, size) 
+    local label = createUIElement("TextLabel", { 
+        Text = content, 
+        Size = size, 
+        Position = pos, 
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0), 
+        BackgroundTransparency = 0.5, 
+        TextColor3 = Color3.fromRGB(255, 255, 255), 
+        Font = Enum.Font.GothamMedium, 
+        TextSize = 14, 
+        Parent = guiFrame 
+    }) 
+    local gradient = createUIElement("UIGradient", { 
+        Rotation = 90, 
+        Colors = {ColorSequence.new(Color3.fromRGB(255, 0, 0)), ColorSequence.new(Color3.fromRGB(255, 165, 0)), ColorSequence.new(Color3.fromRGB(255, 255, 0)), ColorSequence.new(Color3.fromRGB(0, 255, 0)), ColorSequence.new(Color3.fromRGB(0, 0, 255))} 
+    }) 
+    label:AddChild(gradient) 
+    local border = createUIElement("Frame", { 
+        Size = UDim2.fromScale(1, 1), 
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255), 
+        BackgroundTransparency = 0.5, 
+        BorderSizePixel = 2, 
+        BorderColor3 = Color3.fromRGB(255, 255, 255), 
+        Parent = label 
+    }) 
+    local borderTween = TweenInfo.new(2, Enum.EasingStyle.Linear, Enum.EasingDirection.Out) 
+    local borderTweenInst = game:GetService("TweenService"):Create(border, borderTween, {BorderWidth = 4}) 
+    borderTweenInst:Play() 
+    return label 
+end 
+ 
+-- Toggle Button Logic 
+toggleButton = createUIElement("TextButton", { 
+    Size = UDim2.fromOffset(80, 30), 
+    Position = UDim2.fromOffset(10, 10), 
+    BackgroundColor3 = Color3.fromRGB(0, 120, 215), 
+    TextColor3 = Color3.fromRGB(255, 255, 255), 
+    Text = "Toggle GUI", 
+    Font = Enum.Font.GothamMedium, 
+    TextSize = 12, 
+    Parent = player:WaitForChild("PlayerGui") -- Di overlay global 
+}) 
+ 
+toggleButton.MouseButton1Click:Connect(function() 
+    if isOpen then 
+        closeGUI() 
+    else 
+        openGUI() 
+    end 
+end) 
+ 
+-- Keyboard Shortcut (F1) 
+ContextActionService:BindAction("ToggleGUI", function(actionName, inputState, inputObject) 
+    if inputState == Enum.ContextActionResult.Begin then 
+        if isOpen then 
+            closeGUI() 
+        else 
+            openGUI() 
+        end 
+    end 
+end, false, Enum.KeyCode.F1, "Toggle GUI") 
+ 
+-- Main GUI Creation 
+local function createMainGUI() 
+    screenGui = createUIElement("ScreenGui", { 
+        Parent = player:WaitForChild("PlayerGui"), 
+        Name = "ExecutorGUI", 
+        IgnoreGuiInset = true 
+    }) 
+     
+    guiFrame = createUIElement("Frame", { 
+        Size = UDim2.fromOffset(420, 400), 
+        Position = UDim2.fromOffset(-420, 0), 
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0), 
+        BackgroundTransparency = 0.9, 
+        BorderSizePixel = 2, 
+        BorderColor3 = Color3.fromRGB(255, 255, 255), 
+        Parent = screenGui 
+    }) 
+     
+    applyAuroraEffect(guiFrame) 
+    createGlowAnimation(guiFrame) 
+     
+    local closeButton = createUIElement("TextButton", { 
+        Size = UDim2.fromOffset(20, 20), 
+        Position = UDim2.fromOffset(390, 10), 
+        BackgroundColor3 = Color3.fromRGB(200, 0, 0), 
+        TextColor3 = Color3.fromRGB(255, 255, 255), 
+        Text = "X", 
+        Font = Enum.Font.GothamMedium, 
+        TextSize = 12, 
+        Parent = guiFrame 
+    }) 
+     
+    createAnimatedText("Executor GUI", UDim2.fromOffset(10, 10), UDim2.fromOffset(100, 20)) 
+     
+    local keySystem = createKeySystem() 
+    local scriptEditor = createScriptEditor() 
+    local buttonsSection = createButtonsSection() 
+     
+    applyMasonryEffect(closeButton) 
+    applyMasonryEffect(toggleButton) -- Juga apply ke toggle button 
+     
+    applyDockEffect(guiFrame) 
+     
+    closeButton.MouseButton1Click:Connect(function() 
+        closeGUI() 
+    end) 
+     
+    executeButton.MouseButton1Click:Connect(function() 
+        if scriptEditor.TextBox.Text ~= "" then 
+            pcall(loadstring, scriptEditor.TextBox.Text) 
+        end 
+    end) 
+     
+    clearButton.MouseButton1Click:Connect(function() 
+        scriptEditor.TextBox.Text = "" 
+    end) 
+     
+    saveLoadButton.MouseButton1Click:Connect(function() 
+        local saved = scriptEditor.TextBox.Text 
+        print("Saved:", saved) 
+    end) 
+     
+    pasteButton.MouseButton1Click:Connect(function() 
+        local clipboard = game:GetService("Clipboard") 
+        scriptEditor.TextBox.Text = clipboard:Get() 
+    end) 
+     
+    return guiFrame 
+end 
+ 
+-- Opening/Closing 
+local function openGUI() 
+    if not isOpen then 
+        isOpen = true 
+        animateFade(guiFrame, 1, 0.5) 
+        createGlowAnimation(guiFrame) 
+    end 
+end 
+ 
+local function closeGUI() 
+    if isOpen then 
+        isOpen = false 
+        animateFade(guiFrame, 0, 0.5) 
+        task.delay(0.5, function() 
+            if guiFrame.Parent then guiFrame.Parent:Destroy() end 
+        end) 
+    end 
+end 
+ 
+-- Dock Effect Helper 
+local function applyDockEffect(container) 
+    container.Position = UDim2.fromOffset(10, 10) 
+    container.AnchorPoint = Vector2.new(0, 0) 
+    local dockTween = TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out) 
+    local dockTweenInst = game:GetService("TweenService"):Create(container, dockTween, {Position = UDim2.fromOffset(10, 10)}) 
+    dockTweenInst:Play() 
+    return container 
+end 
+ 
+-- Draggable 
+guiFrame.InputBegan:Connect(function(input, processed) 
+    if processed then return end 
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then 
+        dragging = true 
+        dragOffset = mouse.X - guiFrame.AbsolutePosition.X 
+        guiFrame.Draggable = true 
+        guiFrame.Active = true 
+    end 
+end) 
+ 
+mouse.Button1Up:Connect(function() 
+    dragging = false 
+    guiFrame.Draggable = false 
+    guiFrame.Active = false 
+end) 
+ 
+game:GetService("UserInputManager").InputChanged:Connect(function(input, processed) 
+    if processed then return end 
+    if dragging then 
+        guiFrame.Position = UDim2.fromOffset(mouse.X - dragOffset, guiFrame.AbsolutePosition.Y) 
+    end 
+end) 
+ 
+-- Mobile Support 
+if _G.IsMobile then 
+    local touchEnabled = false 
+    local touchStartPos = Vector2.new(0, 0) 
+    guiFrame.TouchStarted:Connect(function(touch) 
+        touchEnabled = true 
+        touchStartPos = touch.Position 
+        guiFrame.Draggable = true 
+        guiFrame.Active = true 
+    end) 
+    guiFrame.TouchEnded:Connect(function() 
+        touchEnabled = false 
+        guiFrame.Draggable = false 
+        guiFrame.Active = false 
+    end) 
+    guiFrame.TouchMoved:Connect(function(touch) 
+        if touchEnabled then 
+            guiFrame.Position = UDim2.fromOffset(touch.Position.X - touchStartPos.X, guiFrame.AbsolutePosition.Y) 
+        end 
+    end) 
+end 
+ 
+-- Intro Sequence 
+local function showIntro() 
+    introLabel = createAnimatedText("Loading...", UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(100, 20)) 
+    local blurEffect = setupBlurEffect() 
+    local counter = 0 
+    local timer = runservice.Heartbeat:Connect(function() 
+        counter = counter + 1 
+        introLabel.Text = "Loading..." .. string.rep(".", math.floor(counter / 10 % 4)) 
+        if counter >= 100 then 
+            blurEffect.Parent:Destroy() 
+            introLabel:Destroy() 
+            openGUI() 
+            runservice.Heartbeat:Disconnect(timer) 
+        end 
+    end) 
+end 
+ 
+-- Initialize 
+showIntro() 
+ 
+-- Export Functions for Easy Access 
+return { 
+    OpenGUI = openGUI, 
+    CloseGUI = closeGUI, 
+    ToggleGUI = function() 
+        if isOpen then closeGUI() else openGUI() end 
+    end, 
+    IsOpen = function() return isOpen end 
+} 
+
+
